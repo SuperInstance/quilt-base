@@ -23,6 +23,8 @@
 
 ---
 
+> **Status, honestly:** the four Dockerfiles and the scan and SBOM scripts are here, but no image has been published: the one run of the build workflow failed, and the daily CVE scan was failing before GitHub paused it for inactivity. So `docker pull` will not work yet, and the sizes below are targets, not measurements. The scenarios further down are imagined uses, not reports from users.
+
 ## ✦ Why this exists
 
 Every Quilt agent, whether it's running on a Cloudflare Worker, a workstation, or an ESP32, needs an operating environment. The trouble is that the host OS varies wildly: a developer's Mac, a CI runner's Ubuntu, a Raspberry Pi, a hardened appliance. Each host has different library versions, different security postures, different quirks. You write your agent once and it breaks three ways.
@@ -81,7 +83,7 @@ The four variants exist because the right answer depends on what you're running.
 - 🏷️ **Image signing** with Cosign — cryptographic proof the image is authentic
 - 🔄 **Auto-rebuild** on upstream base image changes (Alpine 3.19 → 3.20, etc.)
 - 🤖 **Multi-arch** — linux/amd64 and linux/arm64
-- 👤 **Non-root user** (`quilt`, uid 1001) — defense in depth
+- 👤 **Non-root user** (`quilt`, uid 1000) — defense in depth
 - 🔑 **tini PID 1** — proper signal handling for child processes
 - 📦 **Layer caching** — only layers that change get rebuilt
 
@@ -98,7 +100,7 @@ USER quilt
 CMD ["node", "agent.js"]
 ```
 
-The result is an 18MB image with a non-root user, a real init system, and zero HIGH+ CVEs.
+The goal is a small image with a non-root user and a real init system.
 
 **2. Use the security scanners:**
 
@@ -122,7 +124,7 @@ cosign verify --key cosign.pub ghcr.io/superinstance/quilt-base:alpine
 # All images are tested, scanned, and signed before push
 ```
 
-## ✦ Real-world scenarios
+## ✦ Imagined scenarios
 
 **🏭 Production deployment** — A SaaS team runs 47 microservices. Each used to ship with a different base image. After standardizing on `quilt-base:distroless`, they cut their security advisory workload by 60% and reduced image sizes by 80%.
 
@@ -134,6 +136,16 @@ cosign verify --key cosign.pub ghcr.io/superinstance/quilt-base:alpine
 
 ## ✦ Try it right now
 
+Build one yourself (needs Docker; not verified here):
+
+```bash
+git clone https://github.com/SuperInstance/quilt-base
+cd quilt-base
+docker build -f docker/Dockerfile.alpine -t quilt-base:alpine .
+```
+
+Once images are published, this is how they are meant to be used:
+
 ```bash
 # Pull the Alpine variant
 docker pull ghcr.io/superinstance/quilt-base:alpine
@@ -141,8 +153,6 @@ docker pull ghcr.io/superinstance/quilt-base:alpine
 # Run a Quilt agent on it
 docker run -it --rm ghcr.io/superinstance/quilt-base:alpine sh -c 'echo "Hello from quilt-base"'
 ```
-
-Or browse the [live image registry on GitHub Container Registry](https://github.com/orgs/SuperInstance/packages).
 
 ## ✦ How it fits in the ecosystem
 
