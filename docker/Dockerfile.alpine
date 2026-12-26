@@ -40,13 +40,18 @@ ARG ALPINE_VERSION=3.19
 # dep into the final image.
 RUN apk add --no-cache \
         # Runtime: real CA bundle (Alpine's `ssl_client` ships a stub).
-        ca-certificates=~20241121 \
+        # The upstream Mozilla bundle version is part of the package version,
+        # so this pin has to name the build that is actually published in
+        # the v3.19 index (ca-certificates-20261020-r0). Alpine rebuilds this
+        # package whenever upstream refreshes the CA set, which retires the
+        # old pin and breaks `apk add` with "unable to select packages".
+        ca-certificates=~20261020 \
         # Runtime: lightweight init that reaps zombies and forwards signals.
         tini=~0.19.0 \
         # Runtime: Node.js LTS (TypeScript / JS agents).
-        nodejs=~20 \
+        nodejs=~20.15.1 \
         # Runtime: npm (so JS agents can install deps inside the image).
-        npm=~10 \
+        npm=~10.2.5 \
         # Runtime: dumb-init alternative — explicit, deterministic, and
         # small enough that the cost is negligible.
         # (We rely on tini; this is a placeholder for documentation.)
@@ -62,8 +67,11 @@ RUN apk add --no-cache \
 FROM alpine:3.19 AS rootfs-builder
 
 # Heavy header: this is the layout every Quilt Alpine image ships with.
-ARG QUILT_UID=1000
-ARG QUILT_GID=1000
+# The id is 10001, not 1000: 1000 is already taken in some of our base
+# images (ubuntu:24.04 ships a `ubuntu` user with uid/gid 1000), and every
+# variant has to agree on the quilt user's id.
+ARG QUILT_UID=10001
+ARG QUILT_GID=10001
 ARG QUILT_HOME=/home/quilt
 ARG QUILT_USER=quilt
 
@@ -99,6 +107,8 @@ RUN mkdir -p \
 FROM alpine:3.19 AS runtime-installer
 
 # Heavy header: this stage is the last one with a package manager.
+# `rm` is a busybox applet living in /bin on Alpine - there is no /usr/bin/rm -
+# so we call it by name and let the shell resolve it through PATH.
 COPY --from=apk-resolver /etc/apk/keys /etc/apk/keys
 COPY --from=apk-resolver /etc/apk/repositories /etc/apk/repositories
 
@@ -111,7 +121,7 @@ RUN apk add --no-cache \
         tini \
         nodejs \
         npm \
-    && /usr/bin/rm -rf /var/cache/apk/* /etc/apk/keys /etc/apk/repositories
+    && rm -rf /var/cache/apk/* /etc/apk/keys /etc/apk/repositories
 
 # -----------------------------------------------------------------------------
 # Stage 4 — Slim the rootfs
@@ -158,8 +168,8 @@ FROM rootfs-slimmer AS final
 
 # Re-declare ARGs in the final stage so the final image's labels reflect
 # the build parameters without inheriting the toolchain's defaults.
-ARG QUILT_UID=1000
-ARG QUILT_GID=1000
+ARG QUILT_UID=10001
+ARG QUILT_GID=10001
 ARG QUILT_USER=quilt
 ARG QUILT_HOME=/home/quilt
 ARG ALPINE_VERSION=3.19
