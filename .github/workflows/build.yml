@@ -152,12 +152,12 @@ jobs:
           # image for its own platform. The shared tags are assembled into
           # a manifest list in the finalize job.
           tags: |
-            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }},enable=${{ github.event_name == 'push' }}
-            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-latest,enable=${{ github.event_name == 'push' }}
-            type=raw,value=${{ matrix.variant }}-${{ github.sha }},enable=${{ github.event_name == 'push' && matrix.arch == 'amd64' }}
-            type=raw,value=${{ matrix.variant }}-latest,enable=${{ github.event_name == 'push' && matrix.arch == 'amd64' }}
-            type=raw,value=${{ matrix.variant }},enable=${{ matrix.variant == 'alpine' && github.event_name == 'push' && matrix.arch == 'amd64' }}
-            type=raw,value=latest,enable=${{ matrix.variant == 'alpine' && github.event_name == 'push' && matrix.arch == 'amd64' }}
+            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }},enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-latest,enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=${{ matrix.variant }}-${{ github.sha }},enable=${{ github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
+            type=raw,value=${{ matrix.variant }}-latest,enable=${{ github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
+            type=raw,value=${{ matrix.variant }},enable=${{ matrix.variant == 'alpine' && github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
+            type=raw,value=latest,enable=${{ matrix.variant == 'alpine' && github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
 
       - name: Build & push
         id: build
