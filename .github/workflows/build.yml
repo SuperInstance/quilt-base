@@ -180,14 +180,19 @@ jobs:
 
       - name: Trivy scan (blocking)
         if: github.event_name != 'pull_request'
-        uses: aquasecurity/trivy-action@v0.24.0
-        with:
-          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-          format: sarif
-          output: trivy-${{ matrix.variant }}-${{ matrix.arch }}.sarif
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: 1
+        env:
+          IMAGE: ghcr.io/SuperInstance/quilt-base:${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # The action cannot express what this workflow declares. In SARIF
+          # mode it drops the severity filter, so --exit-code 1 failed the
+          # build on a "note" finding (a tzdata update), and it always
+          # scans for the host platform, so the arm64 legs looked for
+          # linux/amd64 in an arm64-only image and found nothing
+          # ("no child with platform linux/amd64 in index"). Trivy is run
+          # directly, with the severity and the platform declared here.
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" -v "$PWD:/work" -w /work aquasecurity/trivy:0.53.0 image --platform "linux/${{ matrix.arch }}" --format sarif --output "trivy-${{ matrix.variant }}-${{ matrix.arch }}.sarif" --severity HIGH,CRITICAL --ignore-unfixed --vuln-type os,library --exit-code 1 "$IMAGE"
 
       - name: Upload Trivy SARIF
         if: always() && github.event_name != 'pull_request'
