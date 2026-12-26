@@ -107,6 +107,8 @@ RUN mkdir -p \
 FROM alpine:3.19 AS runtime-installer
 
 # Heavy header: this stage is the last one with a package manager.
+# `rm` is a busybox applet living in /bin on Alpine - there is no /usr/bin/rm -
+# so we call it by name and let the shell resolve it through PATH.
 COPY --from=apk-resolver /etc/apk/keys /etc/apk/keys
 COPY --from=apk-resolver /etc/apk/repositories /etc/apk/repositories
 
@@ -119,7 +121,7 @@ RUN apk add --no-cache \
         tini \
         nodejs \
         npm \
-    && /usr/bin/rm -rf /var/cache/apk/* /etc/apk/keys /etc/apk/repositories
+    && rm -rf /var/cache/apk/* /etc/apk/keys /etc/apk/repositories
 
 # -----------------------------------------------------------------------------
 # Stage 4 — Slim the rootfs

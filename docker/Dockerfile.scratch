@@ -37,6 +37,10 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG BINARY_NAME=quilt-agent
 ARG BINARY_PATH=/usr/local/bin/${BINARY_NAME}
 
+# Heavy header: toolchain stage. None of this lands in the final image.
+# tzdata is here because the final stage copies /usr/share/zoneinfo out of
+# this stage - the base image does not ship it, so the COPY would fail
+# with "/usr/share/zoneinfo: not found" without this package.
 RUN set -eux; \
     apt-get update -y; \
     apt-get install -y --no-install-recommends \
@@ -46,6 +50,7 @@ RUN set -eux; \
         ca-certificates \
         file \
         binutils \
+        tzdata \
     ; \
     rm -rf /var/lib/apt/lists/*; \
     true
