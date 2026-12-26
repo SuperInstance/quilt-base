@@ -241,7 +241,7 @@ jobs:
   # ---------------------------------------------------------------------------
   finalize:
     name: "Finalize"
-    needs: build
+    needs: [build, resolve]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -262,9 +262,11 @@ jobs:
       - name: Assemble the multi-architecture tags
         env:
           SHA: ${{ github.sha }}
+          MATRIX: ${{ needs.resolve.outputs.matrix }}
         run: |
           set -euo pipefail
-          for variant in alpine ubuntu distroless scratch; do
+          # only the variants this run actually built
+          for variant in $(echo "$MATRIX" | jq -r '.include[].variant' | sort -u); do
             amd="ghcr.io/superinstance/quilt-base:${variant}-amd64-${SHA}"
             arm="ghcr.io/superinstance/quilt-base:${variant}-arm64-${SHA}"
             docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:${variant}-${SHA}" "$amd" "$arm"
