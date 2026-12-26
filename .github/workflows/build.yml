@@ -232,7 +232,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@v1
         with:
-          subject-name: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          subject-name: ghcr.io/superinstance/quilt-base
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
