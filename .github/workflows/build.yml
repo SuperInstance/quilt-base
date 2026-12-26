@@ -181,7 +181,7 @@ jobs:
       - name: Trivy scan (blocking)
         if: github.event_name != 'pull_request'
         env:
-          IMAGE: ghcr.io/SuperInstance/quilt-base:${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }}
+          IMAGE: ghcr.io/superinstance/quilt-base:${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }}
         run: |
           set -euo pipefail
           # The action cannot express what this workflow declares. In SARIF
@@ -265,13 +265,13 @@ jobs:
         run: |
           set -euo pipefail
           for variant in alpine ubuntu distroless scratch; do
-            amd="ghcr.io/SuperInstance/quilt-base:${variant}-amd64-${SHA}"
-            arm="ghcr.io/SuperInstance/quilt-base:${variant}-arm64-${SHA}"
-            docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:${variant}-${SHA}" "$amd" "$arm"
-            docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:${variant}-latest" "$amd" "$arm"
+            amd="ghcr.io/superinstance/quilt-base:${variant}-amd64-${SHA}"
+            arm="ghcr.io/superinstance/quilt-base:${variant}-arm64-${SHA}"
+            docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:${variant}-${SHA}" "$amd" "$arm"
+            docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:${variant}-latest" "$amd" "$arm"
             if [ "$variant" = "alpine" ]; then
-              docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:${variant}" "$amd" "$arm"
-              docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:latest" "$amd" "$arm"
+              docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:${variant}" "$amd" "$arm"
+              docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:latest" "$amd" "$arm"
             fi
           done
 
