@@ -66,14 +66,16 @@ FROM gcr.io/distroless/static-debian12:nonroot AS rootfs-prep
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
 # The `nonroot` user is shipped with the base; we additionally want a
-# `quilt` user with UID 1000 for symmetry with the Alpine and Ubuntu
-# variants. We use sed in the buildkit heredoc to append it.
+# `quilt` user with UID 10001 for symmetry with the Alpine and Ubuntu
+# variants (10001 is used because 1000 is already taken in the Ubuntu
+# base image, so all variants agree on one free id). We use sed in the
+# buildkit heredoc to append it.
 # NOTE: distroless has no shell, so we cannot `RUN` this — we COPY a
 # pre-baked passwd/group file in. See /security/distroless/passwd and
 # /security/distroless/group in a real deployment; for this template we
 # inline the entries as build args.
-ARG QUILT_UID=1000
-ARG QUILT_GID=1000
+ARG QUILT_UID=10001
+ARG QUILT_GID=10001
 ARG QUILT_USER=quilt
 ARG QUILT_HOME=/home/quilt
 

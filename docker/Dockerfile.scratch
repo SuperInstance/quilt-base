@@ -44,6 +44,8 @@ RUN set -eux; \
         gcc \
         libc-dev \
         ca-certificates \
+        file \
+        binutils \
     ; \
     rm -rf /var/lib/apt/lists/*; \
     true
@@ -88,12 +90,32 @@ RUN set -eux; \
         -Wl,--gc-sections -Wl,-z,now -Wl,-z,relro \
         -o "${BINARY_PATH}" \
         /src/main.c; \
-    # Verify the binary is actually static. \
+    # Verify the binary is actually static. `file` (from the `file`
+    # package) and `readelf` (from `binutils`) are installed above. \
     file "${BINARY_PATH}"; \
-    ldd "${BINARY_PATH}" || true; \
+    # A statically linked binary has no PT_INTERP segment. If one shows
+    # up, the image would be `scratch` with a binary it cannot run.
+    # readelf writes to a file first, so that a missing tool or a failed
+    # run aborts the build instead of silently passing the check. \
+    readelf -l "${BINARY_PATH}" > /tmp/quilt-program-headers.txt; \
+    if grep -q INTERP /tmp/quilt-program-headers.txt; then \
+        echo "ERROR: ${BINARY_PATH} is dynamically linked; the scratch variant requires a static binary" >&2; \
+        exit 1; \
+    fi; \
+    # `ldd` on a static binary always exits non-zero with "not a dynamic
+    # executable" — that is the expected outcome here, so we assert on
+    # the message rather than ignoring the exit status. \
+    ldd_output=$(ldd "${BINARY_PATH}" 2>&1) && { \
+        echo "ERROR: ldd listed dependencies for ${BINARY_PATH}; it is not statically linked" >&2; \
+        exit 1; \
+    }; \
+    case "$ldd_output" in \
+        *"not a dynamic executable"*) ;; \
+        *) echo "ERROR: ${BINARY_PATH} is not statically linked (ldd said: $ldd_output)" >&2; exit 1 ;; \
+    esac; \
     # Compress the final binary with UPX (optional but common in Quilt). \
     # UPX must be installed at the build host; if absent, skip. \
-    command -v upx >/dev/null 2>&1 && upx --best --lzma "${BINARY_PATH}" || true; \
+    if command -v upx >/dev/null 2>&1; then upx --best --lzma "${BINARY_PATH}"; fi; \
     # Verify size is reasonable. \
     ls -lh "${BINARY_PATH}"; \
     true
