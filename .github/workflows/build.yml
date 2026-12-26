@@ -59,6 +59,7 @@ permissions:
   packages: write
   id-token: write   # for OIDC-based GHCR push (cosign signing)
   attestations: write
+  security-events: write
 
 # -----------------------------------------------------------------------------
 # Cancel-in-progress on push
