@@ -152,12 +152,12 @@ jobs:
           # image for its own platform. The shared tags are assembled into
           # a manifest list in the finalize job.
           tags: |
-            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }},enable=${{ github.event_name == 'push' }}
-            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-latest,enable=${{ github.event_name == 'push' }}
-            type=raw,value=${{ matrix.variant }}-${{ github.sha }},enable=${{ github.event_name == 'push' && matrix.arch == 'amd64' }}
-            type=raw,value=${{ matrix.variant }}-latest,enable=${{ github.event_name == 'push' && matrix.arch == 'amd64' }}
-            type=raw,value=${{ matrix.variant }},enable=${{ matrix.variant == 'alpine' && github.event_name == 'push' && matrix.arch == 'amd64' }}
-            type=raw,value=latest,enable=${{ matrix.variant == 'alpine' && github.event_name == 'push' && matrix.arch == 'amd64' }}
+            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }},enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=${{ matrix.variant }}-${{ matrix.arch }}-latest,enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=${{ matrix.variant }}-${{ github.sha }},enable=${{ github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
+            type=raw,value=${{ matrix.variant }}-latest,enable=${{ github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
+            type=raw,value=${{ matrix.variant }},enable=${{ matrix.variant == 'alpine' && github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
+            type=raw,value=latest,enable=${{ matrix.variant == 'alpine' && github.event_name != 'pull_request' && matrix.arch == 'amd64' }}
 
       - name: Build & push
         id: build
@@ -180,14 +180,19 @@ jobs:
 
       - name: Trivy scan (blocking)
         if: github.event_name != 'pull_request'
-        uses: aquasecurity/trivy-action@v0.24.0
-        with:
-          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-          format: sarif
-          output: trivy-${{ matrix.variant }}-${{ matrix.arch }}.sarif
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: 1
+        env:
+          IMAGE: ghcr.io/superinstance/quilt-base:${{ matrix.variant }}-${{ matrix.arch }}-${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # The action cannot express what this workflow declares. In SARIF
+          # mode it drops the severity filter, so --exit-code 1 failed the
+          # build on a "note" finding (a tzdata update), and it always
+          # scans for the host platform, so the arm64 legs looked for
+          # linux/amd64 in an arm64-only image and found nothing
+          # ("no child with platform linux/amd64 in index"). Trivy is run
+          # directly, with the severity and the platform declared here.
+          mkdir -p "$RUNNER_TEMP/trivy-cache"
+          docker run --rm -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" -v "$PWD:/work" -w /work ghcr.io/aquasecurity/trivy:0.53.0 image --platform "linux/${{ matrix.arch }}" --format sarif --output "trivy-${{ matrix.variant }}-${{ matrix.arch }}.sarif" --severity HIGH,CRITICAL --ignore-unfixed --vuln-type os,library --exit-code 1 "$IMAGE"
 
       - name: Upload Trivy SARIF
         if: always() && github.event_name != 'pull_request'
@@ -227,7 +232,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@v1
         with:
-          subject-name: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          subject-name: ghcr.io/superinstance/quilt-base
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
@@ -236,7 +241,7 @@ jobs:
   # ---------------------------------------------------------------------------
   finalize:
     name: "Finalize"
-    needs: build
+    needs: [build, resolve]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -257,16 +262,18 @@ jobs:
       - name: Assemble the multi-architecture tags
         env:
           SHA: ${{ github.sha }}
+          MATRIX: ${{ needs.resolve.outputs.matrix }}
         run: |
           set -euo pipefail
-          for variant in alpine ubuntu distroless scratch; do
-            amd="ghcr.io/SuperInstance/quilt-base:${variant}-amd64-${SHA}"
-            arm="ghcr.io/SuperInstance/quilt-base:${variant}-arm64-${SHA}"
-            docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:${variant}-${SHA}" "$amd" "$arm"
-            docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:${variant}-latest" "$amd" "$arm"
+          # only the variants this run actually built
+          for variant in $(echo "$MATRIX" | jq -r '.include[].variant' | sort -u); do
+            amd="ghcr.io/superinstance/quilt-base:${variant}-amd64-${SHA}"
+            arm="ghcr.io/superinstance/quilt-base:${variant}-arm64-${SHA}"
+            docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:${variant}-${SHA}" "$amd" "$arm"
+            docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:${variant}-latest" "$amd" "$arm"
             if [ "$variant" = "alpine" ]; then
-              docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:${variant}" "$amd" "$arm"
-              docker buildx imagetools create --tag "ghcr.io/SuperInstance/quilt-base:latest" "$amd" "$arm"
+              docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:${variant}" "$amd" "$arm"
+              docker buildx imagetools create --tag "ghcr.io/superinstance/quilt-base:latest" "$amd" "$arm"
             fi
           done
 
