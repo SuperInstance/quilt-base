@@ -59,7 +59,6 @@ permissions:
   packages: write
   id-token: write   # for OIDC-based GHCR push (cosign signing)
   attestations: write
-  security-events: write
 
 # -----------------------------------------------------------------------------
 # Cancel-in-progress on push
@@ -173,7 +172,7 @@ jobs:
 
       - name: Trivy scan (blocking)
         if: github.event_name != 'pull_request'
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@v0.24.0
         with:
           image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           format: sarif
